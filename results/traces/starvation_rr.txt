@@ -1,0 +1,118 @@
+Policy: rr
+Quantum: 4
+Gantt trace:
+[0-1] Job 1
+[1-2] Job 1
+[2-3] Job 1
+[3-4] Job 1
+[4-5] Job 2
+[5-6] Job 2
+[6-7] Job 2
+[7-8] Job 2
+[8-9] Job 1
+[9-10] Job 3
+[10-11] Job 3
+[11-12] Job 3
+[12-13] Job 3
+[13-14] Job 2
+[14-15] Job 2
+[15-16] Job 2
+[16-17] Job 2
+[17-18] Job 4
+[18-19] Job 4
+[19-20] Job 4
+[20-21] Job 4
+[21-22] Job 3
+[22-23] Job 3
+[23-24] Job 3
+[24-25] Job 3
+[25-26] Job 5
+[26-27] Job 5
+[27-28] Job 5
+[28-29] Job 5
+[29-30] Job 2
+[30-31] Job 2
+[31-32] Job 6
+[32-33] Job 6
+[33-34] Job 6
+[34-35] Job 6
+[35-36] Job 4
+[36-37] Job 4
+[37-38] Job 4
+[38-39] Job 4
+[39-40] Job 7
+[40-41] Job 7
+[41-42] Job 7
+[42-43] Job 7
+[43-44] Job 3
+[44-45] Job 3
+[45-46] Job 5
+[46-47] Job 5
+[47-48] Job 5
+[48-49] Job 5
+[49-50] Job 8
+[50-51] Job 8
+[51-52] Job 8
+[52-53] Job 8
+[53-54] Job 9
+[54-55] Job 9
+[55-56] Job 9
+[56-57] Job 9
+[57-58] Job 6
+[58-59] Job 6
+[59-60] Job 6
+[60-61] Job 6
+[61-62] Job 4
+[62-63] Job 4
+[63-64] Job 10
+[64-65] Job 10
+[65-66] Job 10
+[66-67] Job 10
+[67-68] Job 7
+[68-69] Job 7
+[69-70] Job 7
+[70-71] Job 7
+[71-72] Job 5
+[72-73] Job 5
+[73-74] Job 8
+[74-75] Job 8
+[75-76] Job 8
+[76-77] Job 8
+[77-78] Job 9
+[78-79] Job 9
+[79-80] Job 9
+[80-81] Job 9
+[81-82] Job 6
+[82-83] Job 6
+[83-84] Job 10
+[84-85] Job 10
+[85-86] Job 10
+[86-87] Job 10
+[87-88] Job 7
+[88-89] Job 7
+[89-90] Job 8
+[90-91] Job 8
+[91-92] Job 9
+[92-93] Job 9
+[93-94] Job 10
+[94-95] Job 10
+
+Job	Waiting	Turnaround	Response
+1	4	9		0
+2	21	31		4
+3	30	40		4
+4	43	53		7
+5	48	58		10
+6	53	63		11
+7	54	64		14
+8	51	61		19
+9	48	58		18
+10	45	55		23
+
+Average waiting: 39.70
+Average turnaround: 49.20
+Average response: 11.00
+Maximum waiting: 54
+Throughput: 0.1053 jobs/unit
+Context switches: 28
+Total simulation time: 95

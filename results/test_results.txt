@@ -1,0 +1,15 @@
+PASS: fcfs convoy waiting time
+PASS: sjf convoy waiting time
+PASS: srtf convoy waiting time
+PASS: rr convoy waiting time
+PASS: mlfq convoy waiting time
+PASS: lottery convoy waiting time
+PASS: Strict priority maximum waiting
+PASS: Aging maximum waiting
+PASS: Mixed workload waiting time
+PASS: Lottery total wins
+PASS: Lottery fairness
+PASS: Invalid policy rejection
+
+Passed: 12
+Failed: 0

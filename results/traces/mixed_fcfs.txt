@@ -1,0 +1,53 @@
+Policy: fcfs
+Gantt trace:
+[0-1] Job 1
+[1-2] Job 1
+[2-3] Job 1
+[3-4] Job 1
+[4-5] Job 1
+[5-6] Job 1
+[6-7] Job 1
+[7-8] Job 1
+[8-9] Job 1
+[9-10] Job 1
+[10-11] Job 1
+[11-12] Job 1
+[12-13] Job 1
+[13-14] Job 1
+[14-15] Job 1
+[15-16] Job 2
+[16-17] Job 3
+[17-18] Job 3
+[18-19] Job 3
+[19-20] Job 3
+[20-21] Job 3
+[21-22] Job 3
+[22-23] Job 3
+[23-24] Job 3
+[24-25] Job 3
+[25-26] Job 3
+[26-27] Job 3
+[27-28] Job 3
+[28-29] Job 4
+[29-30] Job 5
+[30-31] Job 5
+[31-32] Job 2
+[32-33] Job 2
+[33-34] Job 4
+[34-35] Job 5
+[35-36] Job 5
+
+Job	Waiting	Turnaround	Response
+1	0	15		0
+2	24	32		14
+3	14	26		14
+4	25	31		25
+5	25	32		25
+
+Average waiting: 17.60
+Average turnaround: 27.20
+Average response: 15.60
+Maximum waiting: 25
+Throughput: 0.1389 jobs/unit
+Context switches: 7
+Total simulation time: 36
