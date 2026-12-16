@@ -1,0 +1,15 @@
+Run 1
+Maximum waiting: 90
+Maximum waiting: 45
+Run 2
+Maximum waiting: 90
+Maximum waiting: 45
+Run 3
+Maximum waiting: 90
+Maximum waiting: 45
+Run 4
+Maximum waiting: 90
+Maximum waiting: 45
+Run 5
+Maximum waiting: 90
+Maximum waiting: 45

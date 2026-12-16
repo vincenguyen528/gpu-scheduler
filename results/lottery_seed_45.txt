@@ -1,0 +1,13 @@
+Lottery Scheduling
+Total quanta: 100000
+Random seed: 45
+Total tickets: 150
+
+Job	Tickets	Wins	Expected	Actual	Error
+1	10	6699	6.67%		6.70%	0.03%
+2	20	13370	13.33%		13.37%	0.04%
+3	30	19910	20.00%		19.91%	0.09%
+4	40	26504	26.67%		26.50%	0.16%
+5	50	33517	33.33%		33.52%	0.18%
+
+Context switches: 75690
