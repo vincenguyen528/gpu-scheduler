@@ -1,0 +1,53 @@
+Policy: lottery
+Gantt trace:
+[0-1] Job 1
+[1-2] Job 1
+[2-3] Job 3
+[3-4] Job 3
+[4-5] Job 1
+[5-6] Job 1
+[6-7] Job 1
+[7-8] Job 4
+[8-9] Job 5
+[9-10] Job 5
+[10-11] Job 1
+[11-12] Job 3
+[12-13] Job 2
+[13-14] Job 1
+[14-15] Job 1
+[15-16] Job 3
+[16-17] Job 3
+[17-18] Job 1
+[18-19] Job 4
+[19-20] Job 3
+[20-21] Job 3
+[21-22] Job 1
+[22-23] Job 1
+[23-24] Job 1
+[24-25] Job 5
+[25-26] Job 3
+[26-27] Job 1
+[27-28] Job 1
+[28-29] Job 3
+[29-30] Job 1
+[30-31] Job 5
+[31-32] Job 3
+[32-33] Job 2
+[33-34] Job 3
+[34-35] Job 2
+[35-36] Job 3
+
+Job	Waiting	Turnaround	Response
+1	15	30		0
+2	26	34		11
+3	22	34		0
+4	10	16		4
+5	20	27		4
+
+Average waiting: 18.60
+Average turnaround: 28.20
+Average response: 3.80
+Maximum waiting: 26
+Throughput: 0.1389 jobs/unit
+Context switches: 24
+Total simulation time: 36
