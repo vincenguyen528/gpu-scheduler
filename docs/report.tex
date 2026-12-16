@@ -1,0 +1,161 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx,booktabs,url,amsmath}
+\IEEEoverridecommandlockouts
+\title{Evaluating Job Scheduling Policies for a Simulated GPU Research Cluster}
+\author{\IEEEauthorblockN{Vince Nguyen}\IEEEauthorblockA{Department of Computer Science\\California State Polytechnic University, Pomona\\Email: vincebnguyen@cpp.edu}\thanks{\protect\url{https://github.com/vincenguyen528/gpu-scheduler}}}
+\begin{document}
+\maketitle
+\begin{abstract}
+Research clusters must balance the responsiveness of short interactive jobs against the efficient completion of long training workloads. This project implements a discrete-time C11 simulator that compares eight scheduling policies on a single shared execution resource, including first come first served, shortest job first, shortest remaining time first, round robin, multilevel feedback queues, strict priority, priority aging, and lottery scheduling. Evaluation uses three workloads representing convoy effects, mixed CPU and I/O activity, and prolonged postponement under strict priority. Each policy and workload combination was executed five times, yielding 120 benchmark measurements. Shortest remaining time first reduced average waiting from 17.40 to 3.40 simulation units in the convoy workload and from 17.60 to 6.20 in the mixed workload. Priority aging reduced maximum waiting from 90 to 45 units in the starvation workload. Five separate 100,000-quantum lottery experiments produced allocation shares within 0.21 percentage points of their expected values. These results illustrate that low response time, low waiting time, fairness, and scheduling overhead are distinct objectives. The simulator provides a reproducible basis for selecting policies according to workload characteristics, while its single-resource model limits direct conclusions about physical GPU clusters.
+\end{abstract}
+\begin{IEEEkeywords}
+fairness, job scheduling, lottery scheduling, operating systems, simulation
+\end{IEEEkeywords}
+\section{Introduction}
+A research computing facility serves users with very different execution requirements. Interactive notebook tasks may require only a brief allocation, whereas training tasks may occupy a resource for hours. When both enter the same queue, a policy that treats arrival order as the only criterion can delay short tasks behind long ones. Conversely, favoring short or high-priority jobs can postpone other work. The scheduling objective therefore depends on the service being offered rather than on a universal ranking of algorithms.
+
+This project investigates these trade-offs with a controlled simulator instead of a production cluster. The simulator models one execution resource, job arrivals, CPU service, and I/O blocking. The same workload is supplied to each policy so that differences in waiting, response, and completion are attributable to scheduling decisions within the model. The research question is which metrics should guide policy selection for interactive and batch environments.
+
+The contributions are:
+\begin{itemize}
+\item A C11 simulator implementing eight policies and emitting per-job metrics and execution traces.
+\item A controlled comparison of three workloads, including a priority-aging mitigation for prolonged postponement.
+\item A round-robin quantum sweep, a proportional-share lottery experiment, and automated regression tests with reproducible benchmark scripts.
+\end{itemize}
+Section II introduces the relevant policies and metrics. Sections III and IV describe the architecture and implementation. Section V presents measurements, Section VI interprets the trade-offs, and Sections VII and VIII discuss related systems and conclusions.
+\section{Background}
+\subsection{Scheduling Policies}
+First come first served (FCFS) is nonpreemptive and selects jobs in ready-queue order. Shortest job first (SJF) selects the shortest available job when the resource becomes free; shortest remaining time first (SRTF) permits preemption when a shorter remaining job becomes ready. These policies illustrate the convoy effect and the benefits of using service-time information \cite{silber,ostep}. Shortest-processing-time approaches depend on knowledge or estimates of job lengths, a condition that is not generally guaranteed in a real cluster \cite{schrage}.
+
+Round robin (RR) limits uninterrupted execution to a quantum. Small quanta allow frequent opportunities to run but increase dispatch activity. Multilevel feedback queues (MLFQ) use observed execution behavior to assign priority levels, allowing newly arriving or interactive jobs to receive prompt service \cite{ostep}. Strict priority selects the highest-priority ready job, whereas aging increases the effective priority of waiting jobs to mitigate prolonged postponement. Lottery scheduling allocates execution probabilistically according to ticket counts \cite{lottery}.
+\subsection{Metrics}
+For job $i$, let $a_i$ be arrival, $s_i$ first dispatch, $f_i$ completion, $b_i$ CPU demand, and $d_i$ time blocked for I/O. Turnaround, response, and ready-queue waiting are respectively
+\begin{align}
+T_i&=f_i-a_i,\\
+R_i&=s_i-a_i,\\
+W_i&=T_i-b_i-d_i.
+\end{align}
+Throughput is completed jobs divided by elapsed simulated time. Context switches count direct changes between executing jobs, not transitions through idle periods. These are simulation events, not measured kernel context switches. Maximum waiting exposes a tail that averages can conceal.
+\section{Design}
+\subsection{Architecture and State}
+Fig.~\ref{fig:arch} illustrates the data flow. The workload loader reads job identifier, arrival time, CPU burst, I/O burst, and priority. The simulation engine maintains remaining service, first start, completion, accumulated waiting, blocking deadline, queue order, feedback level, and consumed quantum. A policy selector chooses among ready jobs. The reporting stage emits a tick-level trace and aggregate statistics; shell scripts collect results and a Python script summarizes repeated runs.
+\begin{figure}[ht]
+\centering
+\setlength{\fboxsep}{5pt}
+\begin{tabular}{c}
+\fbox{Workload file $\rightarrow$ loader}\\ $\downarrow$\\
+\fbox{Job state $\leftrightarrow$ simulation clock}\\ $\updownarrow$\\
+\fbox{Ready jobs $\rightarrow$ policy selector}\\ $\downarrow$\\
+\fbox{Dispatch, block, requeue, complete}\\ $\downarrow$\\
+\fbox{Trace and metrics $\rightarrow$ benchmark CSV}
+\end{tabular}
+\caption{Simulator architecture (diagram defined in report.tex).}\label{fig:arch}
+\end{figure}
+At each tick, newly arrived and unblocked jobs enter the ready set. A job whose quantum expired is requeued after these admissions. The selector chooses an eligible job; if none is ready, the clock advances through an idle tick. Otherwise, the engine increments waiting for other ready jobs, executes one unit, and updates the selected job's state. A completed job leaves the system. An I/O job blocks halfway through its CPU demand and becomes eligible after its I/O duration. This model assumes an I/O job has at least two CPU units.
+\subsection{Policy Decisions}
+FCFS and SJF retain the current job until it completes or blocks. SRTF reevaluates the remaining CPU demand at each tick. Both shortest-job policies compare total remaining CPU service rather than only the next CPU phase. RR uses queue order and a configurable quantum, with four units as the benchmark default. MLFQ has three levels with quanta of two, four, and eight; expiration demotes a job unless it is already at the lowest level. Higher-level ready jobs can preempt lower-level jobs. No periodic priority boost is modeled.
+
+Strict priority treats smaller numerical values as higher priority. Aging reduces the effective numerical priority by one for every five accumulated waiting units, with a floor of one. The accumulated waiting is not reset at dispatch. Lottery instead interprets the numerical priority as a ticket count, so larger values receive more opportunities. This difference is intentional in the implementation but complicates comparisons of fairness across the two policy families.
+\section{Implementation}
+The implementation is available at \url{https://github.com/vincenguyen528/gpu-scheduler} \cite{repo}. The system uses C11 and the standard C library, with Bash for experiment automation and Python for summary statistics. It builds two executables: \texttt{scheduler} for workload simulation and \texttt{lottery} for the standalone proportional-share experiment. The Makefile enables \texttt{-Wall -Wextra -pthread -O2}; the final clean build produced no warnings. Although the build includes the pthread flag, the simulator itself is sequential.
+
+The loader validates positive CPU bursts and priorities and nonnegative arrival and I/O values. A fixed seed of 42 makes lottery selections reproducible on the development environment. The most important implementation issue was separating blocked jobs from ready jobs: blocked time must not be charged as waiting, and an I/O completion must restore eligibility without losing remaining service. Queue order also matters when arrivals coincide with quantum expiration. The regression suite checks policy outputs, priority aging, mixed-workload waiting, lottery totals and fairness, and invalid-policy rejection. All 12 tests passed in the final clean build.
+
+To reproduce the main experiment, build with \texttt{make}, run \texttt{bash bench/benchmark.sh}, and execute \texttt{python3 bench/summarize.py}. The quantum sweep is generated by \texttt{bench/quantum\_sweep.sh}; the standalone experiment is invoked as \texttt{./lottery 100000}. The raw CSV and traces are retained under \texttt{results/}. The two C files contain 481 lines (382 scheduler and 99 lottery); analysis uses Python 3.14.4. Run \texttt{bash bench/repeat\_experiments.sh} and \texttt{python3 bench/percentiles.py} for the additional experiments.
+\section{Results}
+\subsection{Experimental Setup}
+Measurements were collected on an AMD Ryzen 7 8700F with eight physical cores and 16 logical processors, 15 GiB of WSL2-visible RAM, Ubuntu 26.04.1 LTS, kernel 6.6.87.2-microsoft-standard-WSL2, GCC 15.2.0 and GNU Make 4.4.1. The convoy workload has five jobs, including one 20-unit job and four shorter jobs. The mixed workload has five jobs with CPU demands of 2--15 units and I/O durations of 0--5 units. The starvation workload contains ten jobs, one low-priority job and nine high-priority jobs. The main benchmark runs eight policies on each workload five times. Runs span 30--95 simulated units and approximately 11--16 ms of measured wall time, including process launch and output capture. FCFS is the baseline. Fixed inputs and seed make simulated metrics deterministic across repetitions.
+\subsection{Prolonged Postponement and Mitigation}
+The low-priority five-unit job arrives at time zero alongside a high-priority job; further high-priority jobs arrive every five units through time 40. Strict priority continually favors the high-priority queue. The low-priority job first executes at time 90; aging advances this to time 45. The recorded summary gives maximum waiting of 90 and 45 units, respectively, in all five deterministic repetitions. Using a maximum-wait threshold of 45 units as a descriptive comparison, strict priority exceeds it in five of five runs and aging in zero of five. This is not a general starvation-freedom proof. The actual failing and fixed traces are retained in \texttt{results/starvation\_priority.txt} and \texttt{results/starvation\_aging.txt}; the following excerpts are copied from the recorded output.
+\begin{verbatim}
+Policy: priority
+[89-90] Job 10
+[90-91] Job 1
+Maximum waiting: 90
+\end{verbatim}
+\begin{verbatim}
+Policy: aging
+[44-45] Job 6
+[45-46] Job 1
+Maximum waiting: 45
+\end{verbatim}
+The repeated output is saved in \texttt{results/starvation\_repeated.txt}.
+\subsection{Policy Comparison}
+Table~\ref{tab:pol} presents the recorded mean job metrics and context switches. Since the simulations are deterministic, the repeated-run median and range of these aggregate metrics equal the displayed values (zero spread). SRTF has the lowest mean waiting in convoy and mixed workloads. MLFQ has the lowest response in the starvation workload, despite its high mean waiting.
+\begin{table}[ht]\caption{Scheduling metrics by workload (simulation units)}\label{tab:pol}\centering\begin{tabular}{llrrrr}\toprule Workload&Policy&Wait&Turn.&Resp.&Switches\\\midrule
+Convoy&FCFS&17.40&23.40&17.40&4\\
+&SJF&16.00&22.00&16.00&4\\
+&SRTF&3.40&9.40&1.40&5\\
+&RR&6.60&12.60&4.60&5\\
+&MLFQ&7.00&13.00&2.00&8\\
+&Priority&17.40&23.40&17.40&4\\
+&Aging&12.80&18.80&11.80&5\\
+&Lottery&7.60&13.60&1.80&15\\
+\midrule
+Mixed&FCFS&17.60&27.20&15.60&7\\
+&SJF&18.00&27.60&11.40&7\\
+&SRTF&6.20&15.80&0.00&10\\
+&RR&16.20&25.80&3.60&12\\
+&MLFQ&9.40&19.00&1.20&12\\
+&Priority&8.80&18.40&7.20&11\\
+&Aging&15.00&24.60&4.60&10\\
+&Lottery&18.60&28.20&3.80&24\\
+\midrule
+Starvation&FCFS&22.50&32.00&22.50&9\\
+&SJF&22.50&32.00&22.50&9\\
+&SRTF&22.50&32.00&22.50&9\\
+&RR&39.70&49.20&11.00&28\\
+&MLFQ&44.50&54.00&0.20&34\\
+&Priority&27.00&36.50&27.00&9\\
+&Aging&25.00&34.50&24.50&10\\
+&Lottery&41.00&50.50&1.90&78\\
+\midrule
+\end{tabular}\end{table}
+Throughput is 0.1667 jobs/unit for all convoy policies and 0.1053 for all starvation policies. In the mixed workload, throughput is 0.1389 except for aging, which completes in 38 rather than 36 units and achieves 0.1316. This shows that scheduling can affect overlap between CPU service and I/O even without modeled switch costs.
+\subsection{Quantum and Lottery Experiments}
+The RR sweep covers integer quanta 1--20 for each workload. Table~\ref{tab:q} compares the default quantum with the observed minimum waiting configuration. The convoy and mixed workloads favor quantum one, whereas the starvation workload favors quantum ten, matching the dominant high-priority burst length. Five repetitions produced identical best configurations and reported metrics.
+\begin{table}[ht]\caption{Round robin quantum comparison}\label{tab:q}\centering\begin{tabular}{lrrrr}\toprule Workload&Default wait&Best $q$&Best wait&Switches\\\midrule Convoy&6.60&1&6.40&15\\Mixed&16.20&1&12.00&34\\Starvation&39.70&10&22.50&9\\\bottomrule\end{tabular}\end{table}
+The standalone lottery experiment uses five continuously eligible jobs with 10, 20, 30, 40 and 50 tickets. Table~\ref{tab:lot} compares expected allocation with observed wins after 100,000 quanta. The maximum absolute error is 0.21 percentage points and the run records 75,562 switches. Across five seeds (42--46), the maximum reported error remained 0.21 percentage points. Switch counts had median 75,690 and range 75,562--75,824.
+\begin{table}[ht]\caption{Lottery allocation over 100,000 quanta}\label{tab:lot}\centering\begin{tabular}{rrrr}\toprule Tickets&Wins&Expected (\%)&Actual (\%)\\\midrule 10&6807&6.67&6.81\\20&13337&13.33&13.34\\30&19966&20.00&19.97\\40&26765&26.67&26.77\\50&33125&33.33&33.12\\\bottomrule\end{tabular}\end{table}
+\subsection{Runtime and Correctness}
+Table~\ref{tab:runtime} reports wall-clock runtime for the baseline and SRTF, using five repetitions per configuration. These small differences do not establish a physical scheduler speed advantage. The measurements include shell and process overhead and are distinct from simulated job latency.
+\begin{table}[ht]\caption{Measured runtime, five runs (ms)}\label{tab:runtime}\centering\begin{tabular}{llrrr}\toprule Workload&Policy&Min&Median&Max\\\midrule Convoy&FCFS&11.268&11.402&11.848\\&SRTF&12.669&14.094&15.893\\Mixed&FCFS&11.224&11.513&11.695\\&SRTF&11.509&11.645&11.882\\Starvation&FCFS&11.495&11.593&11.677\\&SRTF&11.898&12.408&15.637\\\bottomrule\end{tabular}\end{table}
+For manual verification, FCFS on the convoy workload executes jobs 1--5 over intervals [0,20), [20,23), [23,25), [25,29), and [29,30). Waiting times are 0, 19, 21, 22, and 25, yielding 17.40; turnaround times are 20, 22, 23, 26, and 26, yielding 23.40. Both match the simulator. The final regression suite passed 12 tests with zero failures. Table~\ref{tab:tail} reports nearest-rank response and turnaround percentiles pooled across five repetitions (25 or 50 observations per configuration). Repeated deterministic jobs are not independent samples; the small workload explains identical upper percentiles.
+\begin{table}[ht]\caption{Selected latency percentiles (simulation units)}\label{tab:tail}\centering
+\begin{tabular}{llrrrrrr}\toprule & &\multicolumn{3}{c}{Response}&\multicolumn{3}{c}{Turnaround}\\
+Workload&Policy&50&95&99&50&95&99\\\midrule
+Convoy&FCFS&21&25&25&23&26&26\\
+&SRTF&0&4&4&5&30&30\\
+Mixed&FCFS&14&25&25&31&32&32\\
+&SRTF&0&0&0&8&36&36\\
+Starvation&FCFS&20&45&45&30&55&55\\
+&Priority&20&90&90&30&95&95\\
+&Aging&20&45&45&35&55&55\\
+&MLFQ&0&2&2&58&63&63\\\bottomrule
+\end{tabular}\end{table}
+\section{Discussion}
+The convoy result follows directly from preemption: SRTF allows short arrivals to finish before the long initial job consumes all its service. Relative to FCFS, average waiting falls by 80.5 percent in the convoy workload and 64.8 percent in the mixed workload. These gains depend on knowing remaining service. A real scheduler must estimate demand and handle prediction errors.
+
+MLFQ illustrates a different objective. Its 0.20-unit average response in the starvation workload comes from granting newly ready jobs access at high priority. Repeated demotion and competition at lower levels increase completion delays, producing 44.50 units of mean waiting. RR similarly trades prompt dispatch for repeated queue rotation. A one-unit quantum increases the mixed workload's context switches from 12 to 34 while reducing average waiting from 16.20 to 12.00. If switches consumed actual execution time, the optimum might shift toward larger quanta.
+
+For a laptop, response time and tail response should dominate because a user notices the delay before an interactive task begins. MLFQ or a suitably tuned preemptive policy is therefore attractive. For a batch cluster, turnaround, throughput, utilization and bounded waiting matter more than immediate first dispatch. SRTF is a useful idealized baseline, but aging or explicit fairness constraints are necessary when short jobs continuously arrive. The strict-priority example shows that fairness can improve without minimizing every average. Lottery allocation provides proportional service over long intervals, not a deterministic bound on individual waiting.
+
+The model has important limitations: one execution resource rather than forty GPUs, known job durations, no memory or placement constraints, no switch cost, a single I/O phase, and small synthetic workloads. The same priority field has opposite meanings in strict priority and lottery, so their fairness outcomes cannot be attributed solely to the selection algorithm. WSL2 and process startup also limit interpretation of measured runtime. Future work should model multiple GPUs, uncertain service times, preemption costs, job deadlines, larger workloads and additional independent lottery seeds. The observed aging improvement is workload-specific.
+\section{Related Work}
+Linux's Completely Fair Scheduler tracks virtual runtime to distribute CPU time among runnable tasks \cite{cfs}; this differs from the simulator's fixed policy selection and explicit job-length inputs. Slurm manages resource allocation and queued jobs in real high-performance computing installations \cite{slurm}. Its resource and placement constraints are outside this simulator's scope. Tiresias addresses scheduling of distributed deep-learning jobs with uncertain completion times \cite{tiresias}, whereas this project assumes known CPU demand. Gandiva exploits the iterative nature of deep-learning workloads to improve GPU cluster scheduling \cite{gandiva}. These systems motivate richer resource models but are not direct performance baselines for the present single-resource experiment.
+\section{Conclusion}
+The C11 simulator compares eight scheduling policies using three workloads and 120 repeated benchmark runs. SRTF achieved mean waiting of 3.40 and 6.20 units on convoy and mixed workloads, respectively. Aging reduced maximum waiting from 90 to 45 units, and lottery allocation was within 0.21 percentage points of expected shares over five runs of 100,000 quanta each. The results support selecting scheduling objectives according to workload needs: responsiveness for interactive systems and completion efficiency with fairness for batch systems. The conclusions apply to the simulated resource, not directly to a physical GPU cluster.
+\section*{Use of Generative AI}
+OpenAI ChatGPT assisted with C implementation, scripts, debugging, documentation, calculations and report drafting. The author created and edited project files, compiled and executed the programs, collected the measurements, and committed the repository. The author ran the additional experiments and retained the raw outputs and scripts in the repository.
+\begin{thebibliography}{00}
+\bibitem{silber} A. Silberschatz, P. B. Galvin, and G. Gagne, \emph{Operating System Concepts}, 10th ed. Wiley, 2018.
+\bibitem{ostep} R. H. Arpaci-Dusseau and A. C. Arpaci-Dusseau, \emph{Operating Systems: Three Easy Pieces}. Arpaci-Dusseau Books, 2018.
+\bibitem{schrage} L. Schrage, ``A proof of the optimality of the shortest remaining processing time discipline,'' \emph{Operations Research}, vol. 16, no. 3, pp. 687--690, 1968.
+\bibitem{lottery} C. A. Waldspurger and W. E. Weihl, ``Lottery scheduling: Flexible proportional-share resource management,'' in \emph{Proc. OSDI}, 1994, pp. 1--11.
+\bibitem{repo} V. Nguyen, ``GPU cluster job scheduler,'' GitHub repository. [Online]. Available: \url{https://github.com/vincenguyen528/gpu-scheduler}
+\bibitem{cfs} Linux Kernel Development Community, ``CFS scheduler.'' [Online]. Available: \url{https://docs.kernel.org/scheduler/sched-design-CFS.html}
+\bibitem{slurm} A. B. Yoo, M. A. Jette, and M. Grondona, ``SLURM: Simple Linux utility for resource management,'' in \emph{Job Scheduling Strategies for Parallel Processing}, 2003, pp. 44--60.
+\bibitem{tiresias} J. Gu et al., ``Tiresias: A GPU cluster manager for distributed deep learning,'' in \emph{Proc. USENIX NSDI}, 2019, pp. 485--500.
+\bibitem{gandiva} W. Xiao et al., ``Gandiva: Introspective cluster scheduling for deep learning,'' in \emph{Proc. USENIX OSDI}, 2018, pp. 595--610.
+\end{thebibliography}
+\end{document}
